@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ランダム2次元女性キャラクター抽選</title>
+<style>
+:root{color-scheme:dark;--bg:#10131b;--panel:#1a2030;--panel2:#222b3e;--text:#eef2ff;--muted:#aab4ca;--accent:#9b8cff;--accent2:#6ee7cf;--line:#35405a}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#202844 0,#10131b 55%);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
+main{max-width:1080px;margin:auto;padding:28px 18px 60px}.top{text-align:center;margin:8px 0 26px}.top h1{font-size:clamp(24px,4vw,36px);margin:0 0 8px}.top p{color:var(--muted);margin:0}
+.layout{display:grid;grid-template-columns:minmax(260px,360px) 1fr;gap:18px}.panel{background:rgba(26,32,48,.94);border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:0 14px 40px #0003}
+.cover{width:100%;height:420px;object-fit:contain;background:#111827;border-radius:12px;display:block}.placeholder{height:420px;border-radius:12px;background:#111827;display:grid;place-items:center;color:var(--muted);text-align:center;padding:20px}
+.info h2{font-size:25px;margin:15px 0 4px}.series{color:var(--accent2);font-size:15px}.meta{color:var(--muted);font-size:13px;margin-top:8px}
+button,select,input{font:inherit}button{border:0;border-radius:11px;padding:12px 16px;background:var(--accent);color:#111326;font-weight:750;cursor:pointer}button:hover{filter:brightness(1.08)}button:disabled{opacity:.5;cursor:not-allowed}.secondary{background:var(--panel2);color:var(--text);border:1px solid var(--line)}.green{background:var(--accent2);color:#10201e}.actions{display:flex;gap:9px;flex-wrap:wrap;margin:16px 0}.actions button{flex:1;min-width:130px}
+label{display:block;color:var(--muted);font-size:13px;margin:14px 0 6px}input,select,textarea{width:100%;background:#111827;border:1px solid var(--line);border-radius:10px;color:var(--text);padding:11px 12px}textarea{min-height:108px;resize:vertical;line-height:1.55}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0}.stat{background:#111827;border-radius:10px;padding:10px;text-align:center}.stat strong{display:block;font-size:20px}.stat span{font-size:11px;color:var(--muted)}
+.status{font-size:13px;color:var(--muted);line-height:1.6;min-height:42px;margin-top:10px}.progress{height:7px;background:#111827;border-radius:99px;overflow:hidden;margin:8px 0}.bar{height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .2s}
+.searchrow{display:flex;gap:8px}.searchrow input{flex:1}.searchresults{max-height:250px;overflow:auto;margin-top:8px}.result{padding:9px 10px;border-bottom:1px solid var(--line);cursor:pointer}.result:hover{background:var(--panel2)}.result small{display:block;color:var(--muted)}
+.note{font-size:12px;color:var(--muted);line-height:1.6;margin-top:16px}.tag{display:inline-block;background:#303a54;color:#dce3ff;padding:3px 8px;border-radius:20px;font-size:11px;margin:3px 3px 0 0}
+@media(max-width:760px){main{padding:18px 12px 40px}.layout{grid-template-columns:1fr}.cover,.placeholder{height:360px}.panel{padding:15px}}
+</style>
+</head>
+<body>
+<main>
+<header class="top">
+<h1>ランダム2次元女性キャラクター抽選</h1>
+<p>AniListの公開データからキャラクターを取得して、NovelAI向けプロンプトを作成します。</p>
+</header>
+<div class="layout">
+<section class="panel">
+<div id="imageArea" class="placeholder">「ランダム抽選」を押すと<br>キャラクターが表示されます</div>
+<div class="info">
+<h2 id="charName">キャラクター未選択</h2>
+<div id="seriesName" class="series">作品名</div>
+<div id="charMeta" class="meta">データを取得してください。</div>
+<div class="actions">
+<button id="drawBtn" disabled>ランダム抽選</button>
+<button id="copyBtn" class="green" disabled>プロンプトをコピー</button>
+</div>
+</div>
+</section>
+<section class="panel">
+<h3 style="margin:0 0 8px">データベース</h3>
+<div class="stats">
+<div class="stat"><strong id="totalCount">0</strong><span>取得キャラクター</span></div>
+<div class="stat"><strong id="femaleCount">0</strong><span>女性キャラクター</span></div>
+<div class="stat"><strong id="drawCount">0</strong><span>今回の抽選数</span></div>
+</div>
+<div class="actions">
+<button id="loadBtn">初回データ取得</button>
+<button id="moreBtn" class="secondary" disabled>追加取得（最大500件）</button>
+</div>
+<div class="progress"><div id="progressBar" class="bar"></div></div>
+<div id="status" class="status">初回データ取得を押してください。インターネット接続が必要です。</div>
+<label for="filterMode">抽選対象</label>
+<select id="filterMode">
+<option value="female">女性キャラクター（AniList登録情報）</option>
+<option value="all">性別情報を問わず全キャラクター</option>
+</select>
+<label for="promptFormat">プロンプト形式</label>
+<select id="promptFormat">
+<option value="danbooru">NovelAI / Danbooruタグ形式</option>
+<option value="natural">自然文形式</option>
+</select>
+<label for="promptBox">生成プロンプト</label>
+<textarea id="promptBox" placeholder="抽選したキャラクターのプロンプトがここに表示されます。" spellcheck="false"></textarea>
+<div class="actions"><button id="copyTextBtn" class="secondary" disabled>テキストをコピー</button><button id="resetBtn" class="secondary">抽選履歴をリセット</button></div>
+<label for="searchBox">取得済みキャラクターを検索</label>
+<div class="searchrow"><input id="searchBox" placeholder="キャラクター名・作品名"><button id="searchBtn" class="secondary">検索</button></div>
+<div id="searchResults" class="searchresults"></div>
+<p class="note">データ提供：AniList（公開API）。取得件数はAPIの登録状況や検索順に左右されます。女性キャラクターの判定はAniListの性別欄に基づくため、性別未登録のキャラクターは「全キャラクター」側に含まれます。キャラクター名の表記はNovelAIのタグ辞書と完全一致するとは限りません。</p>
+</section>
+</div>
+</main>
+<script>
+const API='https://graphql.anilist.co';
+const PER_PAGE=50, MAX_PAGES=100;
+let characters=[], seen=new Set(), drawn=new Set(), page=1, hasNext=true, busy=false, current=null, drawCount=0;
+const $=id=>document.getElementById(id);
+function updateStats(){
+ $('totalCount').textContent=characters.length.toLocaleString();
+ $('femaleCount').textContent=characters.filter(c=>(c.gender||'').toLowerCase()==='female').length.toLocaleString();
+ $('drawCount').textContent=drawCount.toLocaleString();
+ $('drawBtn').disabled=characters.length===0;
+ $('moreBtn').disabled=busy||!hasNext||page>MAX_PAGES;
+}
+function setStatus(s){$('status').textContent=s}
+function delay(ms){return new Promise(r=>setTimeout(r,ms))}
+async function fetchPage(p){
+ const query=`query ($page:Int,$perPage:Int){Page(page:$page,perPage:$perPage){pageInfo{hasNextPage} characters(sort:FAVOURITES_DESC){id name{full native} gender image{large} siteUrl favourites media(perPage:1,sort:POPULARITY_DESC){nodes{title{romaji english}}}}}}`;
+ const res=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({query,variables:{page:p,perPage:PER_PAGE}})});
+ if(!res.ok) throw new Error(`APIエラー (${res.status})`);
+ const json=await res.json();
+ if(json.errors) throw new Error(json.errors[0]?.message||'APIからエラーが返されました');
+ return json.data.Page;
+}
+async function loadBatch(firstRun=false){
+ if(busy)return;
+ if(firstRun){characters=[];seen.clear();drawn.clear();page=1;hasNext=true;drawCount=0;current=null;$('promptBox').value='';$('charName').textContent='キャラクター未選択';$('seriesName').textContent='作品名';$('charMeta').textContent='データ取得中';$('imageArea').className='placeholder';$('imageArea').textContent='データを取得しています…';}
+ if(!hasNext){setStatus('これ以上取得できるページはありません。');return}
+ busy=true;$('loadBtn').disabled=true;$('moreBtn').disabled=true;
+ const batch=firstRun?5:10, start=page, end=Math.min(page+batch-1,MAX_PAGES);
+ let added=0;
+ try{
+  for(let p=start;p<=end;p++){
+   setStatus(`AniListから取得中：ページ ${p}/${MAX_PAGES}（最大 ${PER_PAGE} 件/ページ）`);
+   $('progressBar').style.width=`${((p-start+1)/(end-start+1))*100}%`;
+   const data=await fetchPage(p);
+   for(const raw of data.characters){
+    if(seen.has(raw.id))continue;seen.add(raw.id);
+    const media=raw.media?.nodes?.[0];
+    characters.push({id:raw.id,name:raw.name?.full||'Unknown',native:raw.name?.native||'',gender:raw.gender||'',image:raw.image?.large||'',url:raw.siteUrl||'',favourites:raw.favourites||0,series:media?.title?.romaji||media?.title?.english||'作品情報なし'});
+    added++;
+   }
+   hasNext=data.pageInfo.hasNextPage;page=p+1;
+   updateStats();
+   if(!hasNext||p===MAX_PAGES)break;
+   await delay(450);
+  }
+  setStatus(`取得完了：今回 ${added} 件を追加。合計 ${characters.length} 件です。`);
+ }catch(e){setStatus(`取得に失敗しました：${e.message}。時間をおいて再試行してください。`)}
+ finally{busy=false;$('loadBtn').disabled=false;$('progressBar').style.width='0%';updateStats();}
+}
+function tag(s){return String(s||'').trim().replace(/[()（）]/g,'').replace(/[.\s-]+/g,'_').replace(/[^\p{L}\p{N}_']/gu,'').replace(/^_+|_+$/g,'').toLowerCase()}
+function makePrompt(c){
+ if($('promptFormat').value==='natural')return `${c.name} from ${c.series}, anime-style female character, masterpiece, best quality`;
+ const name=tag(c.name), series=tag(c.series);
+ return `1girl, ${name}${series?'_('+series+')':''}, masterpiece, best quality`;
+}
+function choose(){
+ const pool=characters.filter(c=>$('filterMode').value==='all'||(c.gender||'').toLowerCase()==='female');
+ if(!pool.length){setStatus('抽選対象がありません。追加取得するか「全キャラクター」を選んでください。');return}
+ let available=pool.filter(c=>!drawn.has(c.id));
+ if(!available.length){drawn.clear();available=pool;setStatus('抽選対象を一巡したため、履歴をリセットして再抽選します。')}
+ const c=available[Math.floor(Math.random()*available.length)];
+ drawn.add(c.id);current=c;drawCount++;
+ $('charName').textContent=c.name;$('seriesName').textContent=c.series;
+ $('charMeta').innerHTML=`性別：${escapeHtml(c.gender||'未登録')} ・ お気に入り：${c.favourites.toLocaleString()}<br><a href="${escapeAttr(c.url)}" target="_blank" rel="noopener" style="color:#b9adff">AniListで詳細を見る ↗</a>`;
+ if(c.image){$('imageArea').className='';$('imageArea').innerHTML=`<img class="cover" src="${escapeAttr(c.image)}" alt="${escapeAttr(c.name)}" referrerpolicy="no-referrer">`}
+ else{$('imageArea').className='placeholder';$('imageArea').textContent='画像情報がありません'}
+ $('promptBox').value=makePrompt(c);$('copyBtn').disabled=false;$('copyTextBtn').disabled=false;updateStats();
+}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function escapeAttr(s){return escapeHtml(s)}
+async function copyText(text){try{await navigator.clipboard.writeText(text);setStatus('プロンプトをクリップボードにコピーしました。')}catch(e){$('promptBox').focus();$('promptBox').select();setStatus('自動コピーできませんでした。選択したテキストを手動でコピーしてください。')}}
+$('loadBtn').addEventListener('click',()=>loadBatch(true));
+$('moreBtn').addEventListener('click',()=>loadBatch(false));
+$('drawBtn').addEventListener('click',choose);
+$('copyBtn').addEventListener('click',()=>copyText($('promptBox').value));
+$('copyTextBtn').addEventListener('click',()=>copyText($('promptBox').value));
+$('promptFormat').addEventListener('change',()=>{if(current)$('promptBox').value=makePrompt(current)});
+$('resetBtn').addEventListener('click',()=>{drawn.clear();drawCount=0;updateStats();setStatus('抽選履歴をリセットしました。')});
+function search(){
+ const q=$('searchBox').value.trim().toLowerCase(), box=$('searchResults');box.innerHTML='';
+ if(!q)return;
+ const hits=characters.filter(c=>c.name.toLowerCase().includes(q)||c.series.toLowerCase().includes(q)).slice(0,30);
+ if(!hits.length){box.textContent='該当するキャラクターが見つかりません。';return}
+ for(const c of hits){const d=document.createElement('div');d.className='result';d.innerHTML=`${escapeHtml(c.name)}<small>${escapeHtml(c.series)}</small>`;d.addEventListener('click',()=>{current=c;$('charName').textContent=c.name;$('seriesName').textContent=c.series;$('charMeta').textContent=`性別：${c.gender||'未登録'} ・ お気に入り：${c.favourites.toLocaleString()}`;$('imageArea').innerHTML=c.image?`<img class="cover" src="${escapeAttr(c.image)}" alt="${escapeAttr(c.name)}">`:'画像情報がありません';$('imageArea').className=c.image?'':'placeholder';$('promptBox').value=makePrompt(c);$('copyBtn').disabled=false;$('copyTextBtn').disabled=false;});box.appendChild(d)}
+}
+$('searchBtn').addEventListener('click',search);
+$('searchBox').addEventListener('keydown',e=>{if(e.key==='Enter')search()});
+updateStats();
+</script>
+</body>
+</html>
